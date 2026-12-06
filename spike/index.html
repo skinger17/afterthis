@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-6wqXoo60ah3cBwkXKobJlCcaMrm94dBFnsKwjA18j80='; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="afterthis">
+<meta name="theme-color" content="#f6f3ec">
+<title>afterthis spike</title>
+<style>
+  :root { --ink:#1b1b1b; --paper:#f6f3ec; --line:#6b6b6b; --accent:#1d4ed8; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:max(16px, env(safe-area-inset-top)) 16px 32px; font:17px/1.5 system-ui, -apple-system, sans-serif; color:var(--ink); background:var(--paper); }
+  main { max-width:34rem; margin:0 auto; }
+  h1 { font-size:1.4rem; margin:.5rem 0 .25rem; }
+  p.lede { margin:0 0 1.25rem; }
+  label { display:block; font-weight:600; margin-top:1rem; }
+  .hint { display:block; font-weight:400; font-size:.9rem; color:#444; }
+  input, textarea { width:100%; font:inherit; padding:.6rem; margin-top:.25rem; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); }
+  .row { display:flex; gap:.75rem; align-items:center; margin-top:1rem; }
+  .row input[type=checkbox] { width:1.5rem; height:1.5rem; margin:0; }
+  .row label { margin:0; }
+  button { font:inherit; font-weight:600; min-height:44px; padding:.5rem 1rem; margin:1.25rem .5rem 0 0; border-radius:6px; border:2px solid var(--accent); background:var(--accent); color:#fff; }
+  button.secondary { background:#fff; color:var(--accent); }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  #status { margin-top:1rem; min-height:1.5em; }
+  section.check { margin-top:2rem; padding-top:1rem; border-top:1px solid var(--line); font-size:.95rem; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:.25rem .75rem; margin:0; }
+  dt { font-weight:600; }
+  dd { margin:0; word-break:break-word; }
+</style>
+</head>
+<body>
+<main>
+  <h1>afterthis <small>(spike)</small></h1>
+  <p class="lede">One habit, tied to something already in your calendar. This test page only checks that the plan survives on your phone and reaches the Shortcut.</p>
+
+  <form id="plan" novalidate>
+    <label for="anchor">After this calendar event
+      <span class="hint">Part of its title, exactly as it appears, e.g. "1:1"</span></label>
+    <input id="anchor" name="anchor" autocomplete="off" required maxlength="80">
+
+    <label for="action">I will
+      <span class="hint">Small enough for your worst day</span></label>
+    <input id="action" name="action" autocomplete="off" required maxlength="120">
+
+    <label for="minutes">For this many minutes</label>
+    <input id="minutes" name="minutes" type="number" inputmode="numeric" min="1" max="120" value="5" required>
+
+    <label for="fallback">If the event doesn't happen, I will
+      <span class="hint">Your backup plan</span></label>
+    <input id="fallback" name="fallback" autocomplete="off" maxlength="120">
+
+    <div class="row">
+      <input id="alert" name="alert" type="checkbox" checked>
+      <label for="alert">Calendar alert (early weeks only)</label>
+    </div>
+
+    <button type="submit">Save on this phone</button>
+    <button type="button" class="secondary" id="copy">Copy plan for the Shortcut</button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </form>
+
+  <section class="check" aria-labelledby="checkh">
+    <h2 id="checkh" style="font-size:1.05rem">Storage check</h2>
+    <dl>
+      <dt>Opened as</dt><dd id="mode"></dd>
+      <dt>First saved</dt><dd id="first">not yet</dd>
+      <dt>Last opened</dt><dd id="last"></dd>
+      <dt>Opens counted</dt><dd id="opens"></dd>
+      <dt>Persistent storage</dt><dd id="persist">checking…</dd>
+    </dl>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var KEY = 'afterthis.spike.v1';
+  var form = document.getElementById('plan');
+  var statusEl = document.getElementById('status');
+  var fields = ['anchor', 'action', 'minutes', 'fallback'];
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
+  }
+  function store(data) {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch (e) { return false; }
+  }
+  function say(msg) { statusEl.textContent = msg; }
+  function fmt(iso) { return iso ? new Date(iso).toLocaleString() : 'not yet'; }
+
+  var data = load();
+  var meta = data.meta || {};
+  meta.opens = (meta.opens || 0) + 1;
+  var previous = meta.lastOpened;
+  meta.lastOpened = new Date().toISOString();
+  data.meta = meta;
+  store(data);
+
+  var plan = data.plan || {};
+  fields.forEach(function (f) { if (plan[f] != null) form.elements[f].value = plan[f]; });
+  if (plan.alert != null) form.elements.alert.checked = !!plan.alert;
+
+  var standalone = window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  document.getElementById('mode').textContent = standalone ? 'Home-screen web app' : 'Browser tab (add to Home Screen for the real test)';
+  document.getElementById('first').textContent = fmt(meta.firstSaved);
+  document.getElementById('last').textContent = previous ? fmt(previous) : 'this is the first open';
+  document.getElementById('opens').textContent = String(meta.opens);
+
+  var persistEl = document.getElementById('persist');
+  if (navigator.storage && navigator.storage.persisted) {
+    navigator.storage.persisted().then(function (p) {
+      if (p) { persistEl.textContent = 'granted'; return; }
+      return navigator.storage.persist().then(function (g) {
+        persistEl.textContent = g ? 'granted' : 'not granted (data may be cleared if the phone runs low on space)';
+      });
+    }).catch(function () { persistEl.textContent = 'unknown'; });
+  } else {
+    persistEl.textContent = 'not supported here';
+  }
+
+  function readPlan() {
+    var p = {
+      v: 1,
+      anchor: form.elements.anchor.value.trim(),
+      action: form.elements.action.value.trim(),
+      minutes: parseInt(form.elements.minutes.value, 10),
+      fallback: form.elements.fallback.value.trim(),
+      alert: form.elements.alert.checked
+    };
+    if (!p.anchor || !p.action) return { error: 'Fill in the calendar event and what you will do.' };
+    if (!(p.minutes >= 1 && p.minutes <= 120)) return { error: 'Minutes must be between 1 and 120.' };
+    return { plan: p };
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var r = readPlan();
+    if (r.error) { say(r.error); return; }
+    var d = load();
+    d.plan = r.plan;
+    d.meta = d.meta || meta;
+    if (!d.meta.firstSaved) d.meta.firstSaved = new Date().toISOString();
+    if (store(d)) {
+      document.getElementById('first').textContent = fmt(d.meta.firstSaved);
+      say('Saved on this phone.');
+    } else {
+      say('Could not save. Is private browsing on?');
+    }
+  });
+
+  document.getElementById('copy').addEventListener('click', function () {
+    var r = readPlan();
+    if (r.error) { say(r.error); return; }
+    var text = JSON.stringify(r.plan);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        say('Copied. Now run the afterthis Shortcut.');
+      }, function () { say('Copy was blocked. Try again after tapping the page.'); });
+    } else {
+      say('This browser cannot copy from here.');
+    }
+  });
+})();
+</script>
+</body>
+</html>
