@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-VujChwZsfIosyo1TacfSnHUYozYIzfRvi3bEvFOLpPo='; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-+rqggdhRNUTbZfY/5vx0B+hYGfTubUrQ7HflulTscTg='; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -70,7 +70,7 @@ legend{font-weight:600;font-size:.9rem;color:var(--ink2);margin-bottom:.35rem;pa
   var live = document.getElementById('live');
 
   // ---------- storage ----------
-  function blank() { return { v: 1, questions: [], actions: [], reviews: [], tryNext: '' }; }
+  function blank() { return { v: 1, questions: [], actions: [], reviews: [], tryNext: '', tryNextSample: false }; }
   function valid(d) {
     return !!d && typeof d === 'object' && d.v === 1 && Array.isArray(d.questions) && Array.isArray(d.actions) && Array.isArray(d.reviews);
   }
@@ -82,15 +82,15 @@ legend{font-weight:600;font-size:.9rem;color:var(--ink2);margin-bottom:.35rem;pa
     if (!q || typeof q !== 'object' || typeof q.text !== 'string' || !q.text.trim() || !okDate(q.at)) return null;
     return { id: str(q.id, 40) || uid(), text: q.text.slice(0, 300), asked: q.asked === 'them' ? 'them' : 'me',
       where: has(WHERE, q.where) ? q.where : 'one', landed: has(LANDED, q.landed) ? q.landed : '', at: q.at,
-      reviewed: q.reviewed === true, kept: q.kept === true, better: str(q.better, 300) };
+      reviewed: q.reviewed === true, kept: q.kept === true, better: str(q.better, 300), sample: q.sample === true };
   }
   function normA(a) {
     if (!a || typeof a !== 'object' || typeof a.text !== 'string' || !a.text.trim() || !okDate(a.at)) return null;
-    return { id: str(a.id, 40) || uid(), text: a.text.slice(0, 160), at: a.at, done: a.done === true };
+    return { id: str(a.id, 40) || uid(), text: a.text.slice(0, 160), at: a.at, done: a.done === true, sample: a.sample === true };
   }
   function normR(r) {
     if (!r || typeof r !== 'object' || !okDate(r.at)) return null;
-    return { at: r.at, bestId: str(r.bestId, 40), why: str(r.why, 300), rewriteId: str(r.rewriteId, 40), better: str(r.better, 300), tryNext: str(r.tryNext, 300) };
+    return { at: r.at, bestId: str(r.bestId, 40), why: str(r.why, 300), rewriteId: str(r.rewriteId, 40), better: str(r.better, 300), tryNext: str(r.tryNext, 300), sample: r.sample === true };
   }
   function clean(d, counts) {
     var out = blank();
@@ -102,6 +102,7 @@ legend{font-weight:600;font-size:.9rem;color:var(--ink2);margin-bottom:.35rem;pa
     take(d.actions, normA, 5000, 'actions');
     take(d.reviews, normR, 1000, 'reviews');
     out.tryNext = str(d.tryNext, 300);
+    out.tryNextSample = d.tryNextSample === true && !!out.tryNext;
     return out;
   }
   var loadProblem = false;
@@ -191,6 +192,43 @@ legend{font-weight:600;font-size:.9rem;color:var(--ink2);margin-bottom:.35rem;pa
     return storageOk ? null : h('p', { class: 'hint', role: 'alert' }, 'This phone did not let afterthis save. Private browsing may be on.');
   }
 
+  // ---------- sample data (tagged, so it can be removed without touching real entries) ----------
+  function daysAgo(n, hour) { var now = new Date(), d = new Date(); d.setDate(d.getDate() - n); d.setHours(hour || 11, 0, 0, 0); if (d > now) d = new Date(now.getTime() - 3600000); return d.toISOString(); }
+  function hasSamples() { return db.questions.some(function (q) { return q.sample; }) || db.actions.some(function (a) { return a.sample; }) || db.reviews.some(function (r) { return r.sample; }); }
+  function addSamples() {
+    var better = 'What’s something small that’s been bothering you?';
+    var Q = [
+      [9, 'What’s one thing that would make your week easier?', 'me', 'one', 'opened', true, true, ''],
+      [9, 'What are you not saying because it feels too small?', 'me', 'one', 'opened', true, true, better],
+      [8, 'How would you explain this decision to someone new to the team?', 'me', 'team', 'clarified', true, false, ''],
+      [7, 'What support do you need from me to hit this?', 'them', 'one', 'clarified', true, false, ''],
+      [2, 'Where are you stuck right now?', 'me', 'one', 'opened', false, false, ''],
+      [1, 'What’s one thing I could stop doing?', 'me', 'one', 'flat', false, false, ''],
+      [0, 'If we had to drop one of these, which would it be?', 'me', 'team', 'clarified', false, false, '']
+    ];
+    var ids = [];
+    Q.forEach(function (x, i) {
+      var id = 'sample-q' + i; ids.push(id);
+      db.questions.push({ id: id, text: x[1], asked: x[2], where: x[3], landed: x[4], at: daysAgo(x[0], 10 + i), reviewed: x[5], kept: x[6], better: x[7], sample: true });
+    });
+    [[8, 'share the roadmap draft', true], [3, 'block 30 minutes for the hiring loop', false], [1, 'send the retro notes', false]].forEach(function (x, i) {
+      db.actions.push({ id: 'sample-a' + i, text: x[1], at: daysAgo(x[0], 15), done: x[2], sample: true });
+    });
+    db.reviews.push({ at: daysAgo(6, 18), bestId: ids[0], why: 'They talked for ten minutes about what was slowing them down.', rewriteId: ids[1], better: better, tryNext: better, sample: true });
+    if (!db.tryNext) { db.tryNext = better; db.tryNextSample = true; }
+    return save();
+  }
+  function removeSamples() {
+    db.questions = db.questions.filter(function (q) { return !q.sample; });
+    db.actions = db.actions.filter(function (a) { return !a.sample; });
+    db.reviews = db.reviews.filter(function (r) { return !r.sample; });
+    if (db.tryNextSample) { db.tryNext = ''; db.tryNextSample = false; }
+    return save();
+  }
+  function sampleBanner() {
+    return hasSamples() ? h('div', { class: 'hint', role: 'note' }, 'You’re looking at sample questions. ',
+      h('button', { type: 'button', class: 'link', style: 'min-height:24px;padding:0', onclick: function () { if (removeSamples()) { say('Sample data removed.'); route(); } } }, 'Remove sample data')) : null;
+  }
   function viewHome() {
     var week = thisWeek();
     var pending = unreviewed().length;
@@ -199,6 +237,7 @@ legend{font-weight:600;font-size:.9rem;color:var(--ink2);margin-bottom:.35rem;pa
     return [
       header(false),
       storageWarning(),
+      sampleBanner(),
       h('h1', { text: 'Better leaders, one question at a time.' }),
       db.tryNext ? h('div', { class: 'card accent' },
         h('span', { class: 'label', text: 'Try in this week\'s 1:1s' }),
@@ -212,6 +251,10 @@ legend{font-weight:600;font-size:.9rem;color:var(--ink2);margin-bottom:.35rem;pa
       h('h2', { text: 'This week' }),
       week.length ? h('ul', { class: 'list' }, week.slice().reverse().map(qItem)) : h('p', { class: 'muted small', text: 'No questions yet this week.' }),
       openActions.length ? h('p', { class: 'small' }, h('a', { href: '#library' }, openActions.length + ' open ' + (openActions.length === 1 ? 'action' : 'actions') + ' for you')) : null,
+      (!db.questions.length && !db.tryNext) ? h('div', { class: 'card' },
+        h('span', { class: 'label', text: 'Just looking?' }),
+        h('p', { text: 'Fill afterthis with a week of sample questions, a finished Sunday review and a few actions. Remove them with one tap.' }),
+        h('button', { type: 'button', onclick: function () { if (addSamples()) { say('Sample data added.'); route(); } } }, 'Try it with sample questions')) : null,
       h('nav', { class: 'nav', 'aria-label': 'More' },
         h('a', { href: '#library', class: 'btn' }, 'Library'),
         h('a', { href: '#capture', class: 'btn' }, 'Add'),
@@ -296,7 +339,7 @@ legend{font-weight:600;font-size:.9rem;color:var(--ink2);margin-bottom:.35rem;pa
       var now = new Date().toISOString();
       qs.forEach(function (q) { q.reviewed = true; });
       db.reviews.push({ at: now, bestId: best ? best.id : '', why: why.value.trim(), rewriteId: rw ? rw.id : '', better: b, tryNext: t || b });
-      db.tryNext = t || b;
+      db.tryNext = t || b; db.tryNextSample = false;
       if (save()) { say('Review saved.'); location.hash = '#home'; } else { status.textContent = 'Could not save on this phone.'; }
     } },
       h('h2', { text: '1. Which one worked best?' }), list('best', 'Which one worked best?', false),
@@ -404,6 +447,11 @@ legend{font-weight:600;font-size:.9rem;color:var(--ink2);margin-bottom:.35rem;pa
         h('p', { style: 'margin:0', text: 'Names, who you met, or notes about anyone.' })),
       h('p', { class: 'small muted', text: db.questions.length + ' questions · ' + db.reviews.length + ' reviews · ' + db.actions.length + ' actions' }),
       h('div', { class: 'row' }, h('button', { type: 'button', onclick: exportCopy }, 'Save a copy'), restoreBtn, file, delBtn),
+      h('h2', { text: 'Sample data' }),
+      h('p', { class: 'small muted', text: 'Sample entries are marked, so removing them never touches what you noted yourself.' }),
+      h('div', { class: 'row' }, hasSamples() ?
+        h('button', { type: 'button', onclick: function () { if (removeSamples()) { say('Sample data removed.'); route(); } else { status.textContent = 'Could not save on this phone.'; } } }, 'Remove sample data') :
+        h('button', { type: 'button', onclick: function () { if (addSamples()) { say('Sample data added.'); route(); } else { status.textContent = 'Could not save on this phone.'; } } }, 'Add sample data')),
       restoreBox, confirmBox, status,
       h('p', { class: 'tiny', style: 'margin-top:1.5rem', text: 'afterthis 0.1 (early) · free and open source (MIT) · github.com/skinger17/afterthis' })];
   }

@@ -24,7 +24,7 @@ with sync_playwright() as p:
     pg.screenshot(path=f"{OUT}/1-home-empty.png", full_page=True)
 
     # capture with a name: nudge first, then save on second press
-    pg.click("text=After a meeting: note a question")
+    pg.click("text=After a meeting: note a question"); pg.wait_for_selector("h1:has-text('Note a question')")
     check(pg.locator("h1").inner_text() == "Note a question", "capture view")
     pg.fill("#q", "What would make this easier for you, Priya?")
     pg.click("button[type=submit]")
@@ -123,6 +123,20 @@ with sync_playwright() as p:
     pg.wait_for_selector("text=Better leaders")
     check(pg.locator("img").count() == 0 and "&lt;img" in pg.content(), "markup shown as text")
     pg.screenshot(path=f"{OUT}/7-data.png", full_page=True)
+    # sample data: add on an empty phone, never mixes with real entries, removes cleanly
+    pg.evaluate("localStorage.clear()"); pg.goto(URL + "#home"); pg.reload()
+    pg.click("text=Try it with sample questions"); pg.wait_for_selector("text=You’re looking at sample questions")
+    check("3 questions waiting" in pg.content() and "Try in this week" in pg.content(), "sample data fills home")
+    pg.screenshot(path=f"{OUT}/8-home-samples.png", full_page=True)
+    pg.click("text=After a meeting: note a question"); pg.fill("#q", "What would a great week look like for you?"); pg.click("button[type=submit]"); pg.wait_for_selector("text=Better leaders")
+    pg.goto(URL + "#library")
+    check(pg.locator("text=Better:").count() == 1 and pg.locator("input[type=checkbox]").count() == 3, "library shows sample review and actions")
+    pg.goto(URL + "#data"); pg.click("text=Remove sample data"); pg.wait_for_selector("text=Add sample data")
+    d = pg.evaluate("JSON.parse(localStorage.getItem('afterthis.v1'))")
+    check(len(d["questions"]) == 1 and d["questions"][0]["text"].startswith("What would a great week") and not d["actions"] and not d["reviews"] and d["tryNext"] == "", "removing samples keeps real entries only")
+    pg.goto(URL + "#home")
+    shown = pg.locator("main").inner_text()
+    check("looking at sample" not in shown and "Try it with sample questions" not in shown, "no banner or sample offer once real data exists")
     # keyboard: tab reaches primary button
     pg.goto(URL + "#home"); pg.keyboard.press("Tab"); pg.keyboard.press("Tab")
     check(pg.evaluate("document.activeElement.tagName") in ("A", "BUTTON"), "keyboard focus moves to controls")
