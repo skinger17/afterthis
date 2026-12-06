@@ -43,8 +43,10 @@ The detail is in [docs/roadmap.md](docs/roadmap.md).
 
 ## What's here today
 
-- `spike/index.html`: an early test page for the home screen
-- `spike/shortcut.md`: notes from testing an Apple Shortcut, now an optional extra
+- `app/index.html`: the first working version, a question journal. After a 1:1, note the question worth keeping; on Sunday, make one better and pick one to try next week. Add it to your home screen. Everything stays on your phone.
+- `tests/smoke.py`: a browser test of the main flows
+- `tools/csp-hash.py`: updates the page's security policy after a script change
+- `spike/`: early experiments, kept for reference
 
 ## Licence
 
