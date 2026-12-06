@@ -1,23 +1,50 @@
 # afterthis
 
-Tie one new habit to something already in your calendar, plan for the days it won't happen, and let the reminders fade as the habit takes hold.
+Better leaders, one habit at a time.
 
-**Status: early spike, private.** Nothing here is ready to use yet.
+**Status: designed, building version 0.1.** Nothing here is ready to use yet.
 
-## The idea
+## What it does
 
-Most habit apps run on streaks and reminders. Studies of how habits form found that plans tied to something you already do ("after this, I…") work better, one missed day barely matters, and reminders can leave you leaning on the app. So afterthis has:
+You pick one thing good leaders do, such as asking better questions in your 1:1s. You tie it to a meeting that's already in your calendar ("after this, I…"), decide what you'll do in the weeks that meeting doesn't happen, and answer one question on Sunday. Calendar alerts help at first, then go quiet, then stop. When the habit runs without you having to remember it, it graduates and you pick the next one.
 
-- one habit at a time, written as an if-then plan
-- a backup plan for the days the cue doesn't happen
-- no streaks and no daily check-off; one question a week
-- calendar alerts at first, then fewer, then none
-- your data stays on your phone: no account, no server
+## How it behaves
 
-## What's here
+- One habit at a time.
+- No streaks to break and nothing to tick off each day.
+- It never stores people: no names, no notes about anyone on your team.
+- It's for the leader and never about the leader. There's no view for your manager or HR.
+- Everything stays on your phone. No account, no server, no tracking.
+- Free and open source.
 
-- `spike/index.html`: a test page you add to your iPhone Home Screen
-- `spike/shortcut.md`: how to build the matching Apple Shortcut
+## What ships when
+
+**0.1, the core loop**
+- six leadership habits to start from
+- make it small, plus a backup plan for missed weeks
+- a calendar file you add to Outlook, Google or Apple Calendar on any phone
+- the Sunday question, "what got in the way?", fading reminders and graduation
+- save and restore your data as one small file
+
+**Later, if early users ask for it**
+- short guides on 1:1s, coaching, feedback and team safety
+- a starting-point check on how you lead today
+- progress you can see, and suggestions with a reason attached
+- an optional Apple Shortcut, and possibly an iPhone app
+
+The detail is in [docs/roadmap.md](docs/roadmap.md).
+
+## The research behind it
+
+- Plans tied to a cue ("after X, I do Y") help people follow through: Gollwitzer and Sheeran, 2006.
+- Reminders help you repeat a behaviour but can slow it becoming automatic: Stawarz, Cox and Blandford, CHI 2015. That's why the reminders fade.
+- One missed day barely affects forming a habit; it took 66 days on average, with a wide range: Lally and colleagues, 2010.
+- The habits draw on Google's Project Oxygen research on what effective managers do.
+
+## What's here today
+
+- `spike/index.html`: an early test page for the home screen
+- `spike/shortcut.md`: notes from testing an Apple Shortcut, now an optional extra
 
 ## Licence
 
